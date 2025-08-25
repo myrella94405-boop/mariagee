@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Upload Premium</title>
+<style>
+  body {
+    margin: 0;
+    font-family: 'Poppins', sans-serif;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #6b73ff, #000dff);
+    color: #333;
+  }
+  .container {
+    background: #fff;
+    padding: 30px;
+    border-radius: 20px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    max-width: 400px;
+    width: 90%;
+    text-align: center;
+  }
+  h1 {
+    color: #000dff;
+    margin-bottom: 20px;
+  }
+  .dropzone {
+    border: 2px dashed #6b73ff;
+    border-radius: 15px;
+    padding: 40px;
+    margin-bottom: 20px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  .dropzone.hover {
+    background: #f0f4ff;
+  }
+  input[type="file"] {
+    display: none;
+  }
+  button {
+    background: #6b73ff;
+    color: white;
+    border: none;
+    padding: 15px 25px;
+    border-radius: 10px;
+    font-size: 16px;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+  button:hover {
+    background: #000dff;
+  }
+  #fileList {
+    margin-top: 10px;
+    text-align: left;
+    font-size: 14px;
+  }
+  .file-item {
+    margin-bottom: 10px;
+  }
+  .progress {
+    height: 10px;
+    background: #e0e0e0;
+    border-radius: 5px;
+    overflow: hidden;
+    margin-top: 5px;
+  }
+  .progress-bar {
+    height: 100%;
+    background: #6b73ff;
+    width: 0%;
+    transition: width 0.2s;
+  }
+  #status {
+    margin-top: 10px;
+    font-size: 14px;
+    color: green;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>Déposez vos fichiers</h1>
+  <label class="dropzone" id="dropzone">
+    Cliquez ou glissez vos fichiers ici
+    <input type="file" id="fileInput" multiple accept="image/*,video/*">
+  </label>
+  <div id="fileList"></div>
+  <button id="uploadBtn">📤 Téléverser</button>
+  <div id="status"></div>
+</div>
+
+<script>
+  // 🔹 Remplace par ton endpoint Getform
+  const getformEndpoint = "https://getform.io/f/anlnxlla";
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileListDiv = document.getElementById('fileList');
+  const uploadBtn = document.getElementById('uploadBtn');
+  const status = document.getElementById('status');
+
+  let filesToUpload = [];
+
+  dropzone.addEventListener('click', () => fileInput.click());
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('hover'); });
+  dropzone.addEventListener('dragleave', e => { e.preventDefault(); dropzone.classList.remove('hover'); });
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('hover');
+    handleFiles(e.dataTransfer.files);
+  });
+  fileInput.addEventListener('change', () => handleFiles(fileInput.files));
+
+  function handleFiles(fileList) {
+    filesToUpload = Array.from(fileList);
+    fileListDiv.innerHTML = '';
+    filesToUpload.forEach(file => {
+      const div = document.createElement('div');
+      div.className = 'file-item';
+      div.textContent = file.name;
+
+      const prog = document.createElement('div');
+      prog.className = 'progress';
+      const bar = document.createElement('div');
+      bar.className = 'progress-bar';
+      prog.appendChild(bar);
+      div.appendChild(prog);
+      fileListDiv.appendChild(div);
+
+      file.progressBar = bar;
+    });
+  }
+
+  uploadBtn.addEventListener('click', async () => {
+    if (!filesToUpload.length) return alert("Choisissez un fichier");
+    status.textContent = "⏳ Upload en cours…";
+
+    for (const file of filesToUpload) {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      try {
+        // Utilisation de fetch avec suivi manuel de la progression
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", getformEndpoint, true);
+
+        xhr.upload.addEventListener("progress", e => {
+          if (e.lengthComputable) {
+            const percent = (e.loaded / e.total) * 100;
+            file.progressBar.style.width = percent + "%";
+          }
+        });
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            status.textContent = "✅ Tous les fichiers envoyés avec succès !";
+          } else {
+            status.textContent = "❌ Erreur lors de l'envoi.";
+          }
+        };
+
+        xhr.onerror = () => { status.textContent = "❌ Erreur réseau."; };
+        xhr.send(formData);
+      } catch (error) {
+        status.textContent = "❌ Erreur : " + error.message;
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
